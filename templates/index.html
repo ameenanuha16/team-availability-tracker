@@ -1,60 +1,113 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>Team Availability Tracker</title>
-<style>
-*{margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial;}
-body{background:linear-gradient(135deg, #667eea, #764ba2); min-height:100vh; padding:30px 15px;}
-.container{max-width:650px; margin:auto; background:white; padding:28px; border-radius:20px; box-shadow:0 20px 40px rgba(0,0,0,0.2);}
-.header{text-align:center; margin-bottom:25px;}
-.header h1{font-size:28px; color:#1e293b;}
-.header p{color:#64748b; margin-top:6px; font-size:14px;}
-.stats{display:flex; gap:10px; margin-bottom:20px;}
-.stat{flex:1; text-align:center; padding:12px; border-radius:12px; font-weight:bold;}
-.stat.green{background:#dcfce7; color:#166534;}
-.stat.orange{background:#ffedd5; color:#9a3412;}
-.card{display:flex; justify-content:space-between; align-items:center; padding:16px; border:1px solid #e2e8f0; border-radius:14px; margin-bottom:12px; transition:0.2s;}
-.card:hover{transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,0.08);}
-.avatar{width:45px; height:45px; border-radius:50%; background:#667eea; color:white; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px;}
-.user-info{display:flex; gap:12px; align-items:center;}
-.user-info small{color:#64748b;}
-.badge{padding:6px 12px; border-radius:20px; font-size:12px; font-weight:bold; margin-right:10px;}
-.available{background:#dcfce7; color:#166534;}
-.busy{background:#ffedd5; color:#9a3412;}
-button{padding:8px 16px; border:none; border-radius:20px; cursor:pointer; background:#111827; color:white; font-weight:600;}
-button:hover{background:#667eea;}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Availability Tracker</title>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div class="container">
-<div class="header">
-<h1>👥 Team Availability Tracker</h1>
-<p>Toggle to update status in Database in real-time</p>
-</div>
 
-<div class="stats">
-<div class="stat green">✅ Available: {{ users|selectattr('is_available')|list|length }}</div>
-<div class="stat orange">⏸️ Busy: {{ users|rejectattr('is_available')|list|length }}</div>
-</div>
+    <div class="dashboard">
 
-{% for u in users %}
-<div class="card">
-<div class="user-info">
-<div class="avatar">{{ u['name'][0] }}</div>
-<div><b>{{ u['name'] }}</b><br><small>{{ u['role'] }}</small></div>
-</div>
-<div>
-{% if u['is_available'] %}
-<span class="badge available">● AVAILABLE</span>
-{% else %}
-<span class="badge busy">● BUSY</span>
-{% endif %}
-<form action="/toggle/{{ u['id'] }}" method="POST" style="display:inline;">
-<button type="submit">Toggle</button>
-</form>
-</div>
-</div>
-{% endfor %}
-</div>
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">T</div>
+                <span>TeamSync</span>
+            </div>
+
+            <nav>
+                <a class="active" href="/">▦ Dashboard</a>
+                <a href="#team">♙ Team Members</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <span class="status-dot"></span>
+                Team workspace active
+            </div>
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">TEAM MANAGEMENT</p>
+                    <h1>Availability Dashboard</h1>
+                    <p class="subtitle">Manage your team's availability in one place.</p>
+                </div>
+
+                <div class="admin-profile">
+                    <div class="avatar admin-avatar">A</div>
+                    <div>
+                        <strong>Administrator</strong>
+                        <small>Team Manager</small>
+                    </div>
+                </div>
+            </header>
+
+            <section class="welcome-card">
+                <div>
+                    <p class="welcome-label">YOUR TEAM AT A GLANCE</p>
+                    <h2>Great teams stay connected.</h2>
+                    <p>Update availability and keep everyone in sync.</p>
+                </div>
+                <div class="welcome-symbol">✦</div>
+            </section>
+
+            <section class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-heading">Total Members</div>
+                    <div class="stat-number" id="totalCount">0</div>
+                    <div class="stat-note">Registered team members</div>
+                </div>
+
+                <div class="stat-card available-card">
+                    <div class="stat-heading">Available</div>
+                    <div class="stat-number" id="availableCount">0</div>
+                    <div class="stat-note">Ready to collaborate</div>
+                </div>
+
+                <div class="stat-card unavailable-card">
+                    <div class="stat-heading">Unavailable</div>
+                    <div class="stat-number" id="unavailableCount">0</div>
+                    <div class="stat-note">Currently away</div>
+                </div>
+            </section>
+
+            <section class="team-section" id="team">
+                <div class="section-heading">
+                    <div>
+                        <h2>Team Members</h2>
+                        <p>Switch availability on or off for each member.</p>
+                    </div>
+                    <span class="live-badge">
+                        <span class="status-dot"></span> LIVE STATUS
+                    </span>
+                </div>
+
+                <div class="team-table">
+                    <div class="table-header">
+                        <span>MEMBER</span>
+                        <span>ROLE</span>
+                        <span>STATUS</span>
+                        <span>AVAILABILITY</span>
+                    </div>
+
+                    <div id="teamList">
+                        <p class="loading">Loading team members...</p>
+                    </div>
+                </div>
+
+                <p class="message" id="message"></p>
+            </section>
+
+            <footer>
+                TeamSync © 2026 · Team Availability Tracker
+            </footer>
+
+        </main>
+    </div>
+
+    <script src="/static/script.js"></script>
 </body>
 </html>
