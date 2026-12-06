@@ -1,47 +1,98 @@
-from flask import Flask, render_template, redirect, url_for
+from flask import Flask, jsonify, request, send_file
 import sqlite3
+import os
 
 app = Flask(__name__)
 
+DATABASE = os.environ.get("DB_PATH", "team.db")
+
+
 def get_db():
-    conn = sqlite3.connect('team.db')
+    conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
 
-def init_db():
+
+def initialize_database():
     conn = get_db()
-    conn.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, role TEXT, is_available INTEGER DEFAULT 1)')
-    # Agar table khaali hai toh default team daal do
-    if conn.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 0:
-        team = [
-            ('Ameena', 'Frontend Developer', 1),
-            ('Rahul', 'Backend Developer', 1),
-            ('Priya', 'UI Designer', 0),
-            ('Arjun', 'Project Manager', 1),
-            ('Sara', 'QA Tester', 0),
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS team_members (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            available INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
+    count = conn.execute(
+        "SELECT COUNT(*) FROM team_members"
+    ).fetchone()[0]
+
+    if count == 0:
+        members = [
+            ("Ameena Nuha", "Frontend Developer", 1),
+            ("Sarah", "UI/UX Designer", 1),
+            ("Aisha", "Backend Developer", 0),
+            ("Rahul", "Project Manager", 1),
+            ("David", "Data Analyst", 0)
         ]
-        conn.executemany('INSERT INTO users (name, role, is_available) VALUES (?,?,?)', team)
+
+        conn.executemany(
+            "INSERT INTO team_members (name, role, available) VALUES (?, ?, ?)",
+            members
+        )
+
     conn.commit()
     conn.close()
 
-init_db()
 
-@app.route('/')
-def index():
+@app.route("/")
+def home():
+    return send_file("index.html")
+
+
+@app.route("/api/members", methods=["GET"])
+def get_members():
     conn = get_db()
-    users = conn.execute('SELECT * FROM users').fetchall()
+    members = conn.execute(
+        "SELECT * FROM team_members ORDER BY id"
+    ).fetchall()
     conn.close()
-    return render_template('index.html', users=users)
 
-@app.route('/toggle/<int:user_id>', methods=['POST'])
-def toggle(user_id):
+    return jsonify([dict(member) for member in members])
+
+
+@app.route("/api/members/<int:member_id>", methods=["PUT"])
+def update_member(member_id):
+    data = request.get_json(silent=True) or {}
+
+    if "available" not in data or not isinstance(data["available"], bool):
+        return jsonify({"error": "A boolean availability value is required"}), 400
+
     conn = get_db()
-    user = conn.execute('SELECT * FROM users WHERE id=?', (user_id,)).fetchone()
-    new_status = 0 if user['is_available'] else 1
-    conn.execute('UPDATE users SET is_available=? WHERE id=?', (new_status, user_id))
+
+    result = conn.execute(
+        "UPDATE team_members SET available = ? WHERE id = ?",
+        (int(data["available"]), member_id)
+    )
+
     conn.commit()
     conn.close()
-    return redirect(url_for('index'))
 
-if __name__ == '__main__':
-    app.run(debug=True)
+    if result.rowcount == 0:
+        return jsonify({"error": "Team member not found"}), 404
+
+    return jsonify({
+        "success": True,
+        "id": member_id,
+        "available": data["available"]
+    })
+
+
+initialize_database()
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
